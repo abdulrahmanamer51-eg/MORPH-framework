@@ -20,10 +20,11 @@ const after = opt('after', '');
 const runs = Number(opt('runs', '30'));
 const budget = Number(opt('budget', '3000'));
 const workers = Number(opt('workers', '16'));
+const root = opt('root', path.join('experiments_out', 'rq1')); // --root: problems + output folder (default = the study's RQ1)
 const subjects = argv.length ? argv : ['Lang-1f', 'Lang-5f'];
-const ROOT = path.join('experiments_out', 'rq1');
+const ROOT = root;
 const CKPT = path.resolve(ROOT, 'checkpoints');
-const PYTHON = path.resolve('.venv', 'Scripts', 'python.exe');
+const PYTHON = process.env.PYTHON_BIN && fs.existsSync(process.env.PYTHON_BIN) ? process.env.PYTHON_BIN : path.resolve('.venv', 'Scripts', 'python.exe');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stamp = () => new Date().toLocaleString('sv-SE');
 const log = (m: string) => console.log(`[${stamp()}] ${m}`);

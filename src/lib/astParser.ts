@@ -1,5 +1,12 @@
 import { AstNode, AstEdge, CodeSmell, SupportedLanguage, SonarQubeIssue, CodeKnowledgeGraph } from '../types';
 
+/**
+ * MORPH_STUDY_COMPAT=1 (Node only): reproduce the graph and Graph RAG context exactly as executed in the study's experiments
+ * E1-E8 (Java parser without CALLS edges, Graph RAG edge lookup by node name). Used for follow-up runs that must stay
+ * comparable with E8.
+ */
+export const STUDY_COMPAT = typeof process !== 'undefined' && process.env?.MORPH_STUDY_COMPAT === '1';
+
 /** SonarQube remediation effort ("5min", "1h30min", "2d"; 1d = 8h) in minutes; undefined if Sonar reported none. */
 export function sonarEffortMinutes(issue: Pick<SonarQubeIssue, 'effort' | 'debt'>): number | undefined {
   const raw = issue.effort || issue.debt;
@@ -90,6 +97,22 @@ export function parseSourceCode(
   validNodes.forEach((n) => {
     nameToId.set(n.id, n.id);
     if (n.name) nameToId.set(n.name, n.id);
+  });
+  // CALLS: resolve to a method of this file (first declaration of that name); otherwise keep the callee name as
+  // "call::<name>" so the repository graph can resolve it in another file.
+  const methodByName = new Map<string, string>();
+  validNodes.forEach((n) => {
+    if ((n.type === 'Method' || n.type === 'Function') && !methodByName.has(n.name)) methodByName.set(n.name, n.id);
+  });
+  const classNames = new Set(validNodes.filter((n) => n.type === 'Class').map((n) => n.name));
+  edges.forEach((e) => {
+    if (e.relation === 'CALLS' && !e.target.startsWith('call::')) {
+      const [qual, name] = e.target.includes('.') ? e.target.split('.') : [null, e.target];
+      const local = !qual || classNames.has(qual) ? methodByName.get(name) : undefined;
+      // unresolved unqualified calls (inherited or statically imported methods) are dropped; Class.m is resolved repo-wide
+      e.target = local ?? (qual ? `call::${e.target}` : '');
+      if (e.target.startsWith('call::')) nameToId.set(e.target, e.target);
+    }
   });
 
   const normalizedEdges: AstEdge[] = [];
@@ -344,6 +367,16 @@ function parseJava(
         if (nl.match(/\b(if|for|while|switch|case|catch)\b/)) {
           complexity++;
         }
+        // Invoked methods whose target is known without type inference: unqualified / this.m(...) -> "m" (this file),
+        // ClassName.m(...) -> "ClassName.m". Calls on variables (x.m(...), receiver type unknown) and constructors are skipped.
+        const code = nl.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/'(?:[^'\\]|\\.)*'/g, "''").replace(/\/\/.*$/, '');
+        for (const m of code.matchAll(/(?<![\w$.])(?:([A-Za-z_$][\w$]*)\s*\.\s*)?([a-z_$][\w$]*)\s*\(/g)) {
+          const [, qual, name] = m;
+          if (JAVA_RESERVED.has(name) || (qual && JAVA_RESERVED.has(qual) && qual !== 'this')) continue;
+          if (code.slice(Math.max(0, m.index! - 4), m.index!).match(/new\s$/)) continue;
+          const callee = !qual || qual === 'this' ? name : /^[A-Z]/.test(qual) ? `${qual}.${name}` : null;
+          if (callee && callee !== methodName && !calls.includes(callee)) calls.push(callee);
+        }
         if (braceDepth <= 0 && j > i) break;
       }
 
@@ -366,6 +399,8 @@ function parseJava(
         classMethodsCount++;
         edges.push({ source: currentClass.id, target: methodId, relation: 'CONTAINS' });
       }
+      // Target = callee NAME; resolved below (same file) or by graphEngine (other files).
+      if (!STUDY_COMPAT) calls.forEach((callee) => edges.push({ source: methodId, target: callee, relation: 'CALLS' }));
 
       evaluateMethodSmells(methodNode, smells, nodes, edges, thresholds, sqIssues);
 

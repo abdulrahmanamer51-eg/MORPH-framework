@@ -1,5 +1,5 @@
 import { CodeKnowledgeGraph, CodeSmell, AstNode, AstEdge, SupportedLanguage, RepoFileScanResult, RepoRefactoredFile } from '../types';
-import { parseSourceCode } from './astParser';
+import { parseSourceCode, STUDY_COMPAT } from './astParser';
 
 export interface GraphRagTriplet {
   subject: string;
@@ -75,6 +75,9 @@ export function buildRepoKnowledgeGraphFromFiles(
   // Map to index classes and methods across files for cross-file dependency resolution
   const globalClassToFile = new Map<string, string>();
   const globalMethodToFile = new Map<string, string>();
+  // method name -> first method node of that name per file (cross-file CALLS are resolved only if unambiguous)
+  const methodIdsByName = new Map<string, Map<string, string>>();
+  const pendingCalls: { source: string; name: string }[] = [];
 
   // 1. First Pass: Create Module/File Nodes and Parse Individual File ASTs
   files.forEach((file) => {
@@ -138,6 +141,9 @@ export function buildRepoKnowledgeGraphFromFiles(
           });
         } else if (n.type === 'Function' || n.type === 'Method') {
           globalMethodToFile.set(n.name.toLowerCase(), fileModuleId);
+          const perFile = methodIdsByName.get(n.name) ?? new Map<string, string>();
+          if (!perFile.has(rawPath)) perFile.set(rawPath, scopedId);
+          methodIdsByName.set(n.name, perFile);
           // If top-level function, attach to Module
           const isContained = parsed.graph.edges.some((e) => e.target === n.id && e.relation === 'CONTAINS');
           if (!isContained) {
@@ -153,6 +159,10 @@ export function buildRepoKnowledgeGraphFromFiles(
       // Internal edges
       parsed.graph.edges.forEach((e) => {
         const srcScoped = `${rawPath}::${e.source}`;
+        if (e.relation === 'CALLS' && e.target.startsWith('call::')) {
+          pendingCalls.push({ source: srcScoped, name: e.target.slice(6) });
+          return;
+        }
         const tgtScoped = `${rawPath}::${e.target}`;
         allEdges.push({
           source: srcScoped,
@@ -207,6 +217,14 @@ export function buildRepoKnowledgeGraphFromFiles(
         });
       }
     });
+  });
+
+  // Cross-file calls "ClassName.method": the method of that name in the file that declares ClassName.
+  pendingCalls.forEach(({ source, name }) => {
+    const [cls, method] = name.split('.');
+    const file = globalClassToFile.get((cls || '').toLowerCase())?.replace(/^mod::/, '');
+    const target = file ? methodIdsByName.get(method)?.get(file) : undefined;
+    if (target) allEdges.push({ source, target, relation: 'CALLS' });
   });
 
   // 2. Second Pass: Cross-File Dependencies (Imports, Inheritance, Cross-Calls)
@@ -482,9 +500,12 @@ export function performGraphRagRetrieval(
     // 2. Hop 2: Call hierarchy & dependencies
     if (affectedNode) {
       // Find downstream calls
-      const callsEdges = graph.edges.filter((e) => e.source === affectedNode.name && e.relation === 'CALLS');
-      const inheritsEdges = graph.edges.filter((e) => e.source === affectedNode.name && e.relation === 'INHERITS');
-      const callersEdges = graph.edges.filter((e) => e.target === affectedNode.name && (e.relation === 'CALLS' || e.relation === 'CONTAINS'));
+      // Edges store node ids (older graphs: names), so match both and print names.
+      const isNode = (v: string) => (STUDY_COMPAT ? v === affectedNode.name : v === affectedNode.id || v === affectedNode.name);
+      const nameOf = (v: string) => graph.nodes.find((n) => n.id === v)?.name ?? v;
+      const callsEdges = graph.edges.filter((e) => isNode(e.source) && e.relation === 'CALLS').map((e) => ({ ...e, target: nameOf(e.target) }));
+      const inheritsEdges = graph.edges.filter((e) => isNode(e.source) && e.relation === 'INHERITS').map((e) => ({ ...e, target: nameOf(e.target) }));
+      const callersEdges = graph.edges.filter((e) => isNode(e.target) && (e.relation === 'CALLS' || e.relation === 'CONTAINS')).map((e) => ({ ...e, source: nameOf(e.source) }));
 
       if (callsEdges.length > 0) {
         const callees = callsEdges.map((e) => e.target).join(', ');

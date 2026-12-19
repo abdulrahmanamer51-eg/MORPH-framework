@@ -41,6 +41,11 @@ function graphIndex(graph?: CodeKnowledgeGraph | null) {
   const fanIn = new Map<string, number>();
   const callPairs = new Set<string>();
   const fileDeps = new Set<string>();
+  const methodComplexity = new Map<string, number>(); // "<file>::<method name>" -> complexity of its first declaration
+  graph?.nodes.forEach((n) => {
+    const key = `${n.filePath}::${n.name}`;
+    if ((n.type === 'Method' || n.type === 'Function') && n.filePath && n.complexity && !methodComplexity.has(key)) methodComplexity.set(key, n.complexity);
+  });
   graph?.edges.forEach((e) => {
     if (e.relation === 'CALLS') {
       const t = nodeName.get(e.target) || e.target;
@@ -53,19 +58,28 @@ function graphIndex(graph?: CodeKnowledgeGraph | null) {
       if (a && b) fileDeps.add(`${a}->${b}`);
     }
   });
-  return { fanIn, callPairs, fileDeps, maxFanIn: Math.max(1, ...Array.from(fanIn.values())) };
+  return { fanIn, callPairs, fileDeps, methodComplexity, maxFanIn: Math.max(1, ...Array.from(fanIn.values())) };
 }
 
+/**
+ * activeInputs (offline re-analysis, default off = the problem as executed in the study): complexity of smells without
+ * their own complexity metric is taken from the affected method in the graph, and the coupling-edge cap keeps the
+ * strongest edges (0.8 > 0.6 > 0.4 > 0.2, then smell order) instead of the first edges in smell order.
+ */
+export interface ProblemOptions { activeInputs?: boolean }
+
 /** Risk-model features of every smell (same values the formula uses, plus severity / source / level / effort). */
-export function riskFeatures(smells: CodeSmell[], graph?: CodeKnowledgeGraph | null): Map<string, RiskFeatures> {
-  const { fanIn, maxFanIn } = graphIndex(graph);
+export function riskFeatures(smells: CodeSmell[], graph?: CodeKnowledgeGraph | null, opts: ProblemOptions = {}): Map<string, RiskFeatures> {
+  const { fanIn, maxFanIn, methodComplexity } = graphIndex(graph);
+  const complexity = (s: CodeSmell) =>
+    s.metrics?.complexity ?? (opts.activeInputs ? methodComplexity.get(`${s.filePath}::${s.affectedNode}`) : undefined) ?? 1;
   return new Map(
     smells.map((s) => [
       s.id,
       {
         analyzerRisk: s.riskScore ?? 0.35,
         fanInNorm: (fanIn.get(s.affectedNode) || 0) / maxFanIn,
-        complexityNorm: Math.min(1, (s.metrics?.complexity ?? 1) / 15),
+        complexityNorm: Math.min(1, complexity(s) / 15),
         severityOrdinal: SEVERITY_ORDINAL[s.severity] ?? 2,
         isSonar: s.category === 'SonarQube' ? 1 : 0,
         isClassLevel: s.nodeType === 'Class' || s.category === 'ClassLevel' ? 1 : 0,
@@ -93,25 +107,27 @@ export const riskModelLabel = (model?: LearnedRiskModel | null) =>
 export function buildOptimizerPayload(
   smells: CodeSmell[],
   config: Pick<OptimizerConfig, 'riskToleranceWeight' | 'debtPriorityWeight' | 'learnedRisk'>,
-  graph?: CodeKnowledgeGraph | null
+  graph?: CodeKnowledgeGraph | null,
+  opts: ProblemOptions = {}
 ): OptimizerProblemPayload {
-  const { callPairs, fileDeps } = graphIndex(graph);
-  const feats = riskFeatures(smells, graph);
+  const { callPairs, fileDeps, methodComplexity } = graphIndex(graph);
+  const feats = riskFeatures(smells, graph, opts);
   const payloadSmells = smells.map((s) => {
     const prior = predictedRisk(feats.get(s.id)!, config.learnedRisk);
     return {
       id: s.id,
       riskScore: s.feedback ? clampRisk(s.feedback.risk) : prior,
       debtScore: (s.debtScore ?? 4) * (s.feedback ? s.feedback.debtFactor : 1),
-      complexity: s.metrics?.complexity ?? 1,
+      complexity: s.metrics?.complexity ?? (opts.activeInputs ? methodComplexity.get(`${s.filePath}::${s.affectedNode}`) : undefined) ?? 1,
       severity: s.severity,
       debtMinutes: s.metrics?.debtMinutes ?? 15,
     };
   });
 
-  const edges: OptimizerProblemPayload['edges'] = [];
-  for (let i = 0; i < smells.length && edges.length < MAX_EDGES; i++) {
-    for (let j = i + 1; j < smells.length && edges.length < MAX_EDGES; j++) {
+  let edges: OptimizerProblemPayload['edges'] = [];
+  const cap = opts.activeInputs ? Infinity : MAX_EDGES;
+  for (let i = 0; i < smells.length && edges.length < cap; i++) {
+    for (let j = i + 1; j < smells.length && edges.length < cap; j++) {
       const a = smells[i];
       const b = smells[j];
       const sameFile = !!a.filePath && a.filePath === b.filePath;
@@ -123,6 +139,7 @@ export function buildOptimizerPayload(
       if (w > 0) edges.push({ source: a.id, target: b.id, weight: w });
     }
   }
+  if (opts.activeInputs) edges = edges.map((e, k) => ({ e, k })).sort((x, y) => y.e.weight - x.e.weight || x.k - y.k).slice(0, MAX_EDGES).map((x) => x.e);
 
   return {
     smells: payloadSmells,
