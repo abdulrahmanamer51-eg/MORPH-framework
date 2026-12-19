@@ -1,0 +1,22 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+*.exe
+optimizer_service/.checkpoints/
+# Large raw run data (pipeline_result.json, logs, ~50 MB per run); README, manifest, tables, figures and code are tracked.
+results/*/data/
+logs_local/
+experiments_out/*/runs/*/data/
+experiments_compare/*/runs/*/data/
+# Failed runs (SonarQube scanner path / network incidents), re-run from scratch; kept locally only
+experiments_compare/_superseded_*/
+# Optimizer run caches (re-creatable; results.json / tables keep the measured values)
+experiments_out/rq1/checkpoints/

@@ -1,0 +1,30 @@
+{
+  "name": "lang-thesis-anthropic-matched",
+  "outDir": "experiments_compare",
+  "runMode": "full",
+  "subjects": [
+    { "repoUrl": "https://github.com/apache/commons-lang", "defects4j": { "project": "Lang", "bugs": [1, 5], "version": "f" } }
+  ],
+  "conditions": [
+    { "id": "hq-ccmo", "selection": "optimizer", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" },
+    { "id": "hybrid-ga-matched", "selection": "matched", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC", "planAlgorithm": "HYBRID_GA_GREEDY" }
+  ],
+  "models": ["anthropic:claude-sonnet-5-5"],
+  "runs": 6,
+  "firstSeed": 1,
+  "rounds": 3,
+  "reference": "hq-ccmo",
+  "overrides": {
+    "nTrials": 3000,
+    "maxLlmFiles": 5,
+    "maxLlmRegionsPerFile": 2,
+    "llmFileOrder": "priority",
+    "compileRepairAttempts": 3,
+    "runCoverage": true,
+    "sonar": true,
+    "benchmark": false,
+    "ablation": false,
+    "roundPatience": 1,
+    "maxAttemptsPerSmell": 2
+  }
+}

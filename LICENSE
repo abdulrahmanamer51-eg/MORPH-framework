@@ -1,0 +1,21 @@
+Copyright (c) 2026 Abdelrahman Amer. All rights reserved.
+
+This software, its source code, documentation, experiment configurations, experiment
+results, tables and figures (the "Work") are the intellectual property of the copyright
+holder and are part of a Master's thesis at Arab Academy for Science, Technology and Maritime Transport.
+
+No permission is granted to use, copy, modify, merge, publish, distribute, sublicense,
+sell, or create derivative works of the Work, in whole or in part, by any means, without
+the prior written permission of the copyright holder.
+
+Viewing the Work does not grant any license. Access granted to collaborators (for example
+thesis supervisors or examiners) is limited to review and evaluation of the thesis.
+
+Third-party components (for example npm and Python dependencies, Apache Commons Lang
+sources obtained via Defects4J) remain under their own licenses.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO
+EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY
+ARISING FROM THE USE OF THE WORK.
+
+Contact for permission requests: A.Mohamed33802@student.aast.edu

@@ -1,0 +1,21 @@
+{
+  "name": "smoke-check",
+  "runMode": "smoke",
+  "subjects": [
+    { "repoUrl": "https://github.com/apache/commons-lang", "defects4j": { "project": "Lang", "bugs": [1], "version": "f" } }
+  ],
+  "conditions": [
+    { "id": "hybrid-ga", "selection": "optimizer", "algorithm": "HYBRID_GA_GREEDY" }
+  ],
+  "models": ["qwen2.5-coder:7b"],
+  "runs": 1,
+  "rounds": 2,
+  "overrides": {
+    "maxLlmFiles": 2,
+    "maxLlmRegionsPerFile": 1,
+    "compileRepairAttempts": 1,
+    "runCoverage": true,
+    "sonar": true,
+    "benchmark": false
+  }
+}

@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you refer to this work, please cite it as below."
+type: software
+title: "MetaRefactor: Graph RAG and Multi-Objective Optimization for LLM-Based Code Refactoring"
+abstract: >-
+  Whole-repository refactoring platform combining AST knowledge graphs (Graph RAG),
+  SonarQube analysis, multi-objective optimizers (Optuna, pymoo, QIEA, CCMO, HQ-CCMO),
+  LLM-based refactoring and Defects4J regression verification.
+authors:
+  - given-names: Abdelrahman
+    family-names: Amer
+    affiliation: Arab Academy for Science, Technology and Maritime Transport
+    email: A.Mohamed33802@student.aast.edu
+date-released: 2026-11-20
+keywords:
+  - refactoring
+  - code smells
+  - large language models
+  - graph RAG
+  - multi-objective optimization
+  - SonarQube
+  - Defects4J
+references:
+  - type: thesis
+    title: "MetaRefactor: Graph RAG and Multi-Objective Optimization for LLM-Based Code Refactoring"
+    thesis-type: "Master's thesis"
+    authors:
+      - given-names: Abdelrahman
+        family-names: Amer
+    institution:
+      name: Arab Academy for Science, Technology and Maritime Transport
+    year: 2026

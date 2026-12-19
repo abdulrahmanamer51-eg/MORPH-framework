@@ -1,0 +1,6 @@
+numpy==2.4.6
+scipy==1.17.1
+optuna==4.9.0
+cmaes==0.13.0
+pymoo==0.6.1.6
+pytest==8.4.2

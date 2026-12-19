@@ -1,0 +1,29 @@
+{
+  "name": "lang-pilot",
+  "runMode": "quick",
+  "subjects": [
+    { "repoUrl": "https://github.com/apache/commons-lang", "defects4j": { "project": "Lang", "bugs": [1, 5], "version": "f" } }
+  ],
+  "conditions": [
+    { "id": "hq-ccmo", "selection": "optimizer", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" },
+    { "id": "all-smells", "selection": "all" },
+    { "id": "random-k", "selection": "random", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" },
+    { "id": "greedy-k", "selection": "greedy", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" }
+  ],
+  "models": ["qwen2.5-coder:7b"],
+  "runs": 5,
+  "firstSeed": 1,
+  "rounds": 3,
+  "reference": "hq-ccmo",
+  "overrides": {
+    "nTrials": 1000,
+    "maxLlmFiles": 5,
+    "maxLlmRegionsPerFile": 2,
+    "compileRepairAttempts": 2,
+    "runCoverage": true,
+    "sonar": true,
+    "benchmark": false,
+    "roundPatience": 1,
+    "maxAttemptsPerSmell": 2
+  }
+}

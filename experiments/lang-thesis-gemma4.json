@@ -1,0 +1,34 @@
+{
+  "name": "lang-thesis-gemma4",
+  "outDir": "experiments_compare",
+  "sameStartAs": "lang-thesis-gpu",
+  "runMode": "full",
+  "subjects": [
+    { "repoUrl": "https://github.com/apache/commons-lang", "defects4j": { "project": "Lang", "bugs": [1, 5], "version": "f" } }
+  ],
+  "conditions": [
+    { "id": "hq-ccmo", "selection": "optimizer", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" },
+    { "id": "optuna-motpe", "selection": "optimizer", "algorithm": "OPTUNA_MOTPE" },
+    { "id": "all-smells", "selection": "all" },
+    { "id": "random-k", "selection": "random", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" },
+    { "id": "greedy-k", "selection": "greedy", "algorithm": "HYBRID_QUANTUM_CIRCULAR_MEMETIC" }
+  ],
+  "models": ["gemma4:26b"],
+  "runs": 6,
+  "firstSeed": 1,
+  "rounds": 3,
+  "reference": "hq-ccmo",
+  "overrides": {
+    "nTrials": 3000,
+    "maxLlmFiles": 5,
+    "maxLlmRegionsPerFile": 2,
+    "llmFileOrder": "priority",
+    "compileRepairAttempts": 3,
+    "runCoverage": true,
+    "sonar": true,
+    "benchmark": false,
+    "ablation": false,
+    "roundPatience": 1,
+    "maxAttemptsPerSmell": 2
+  }
+}
