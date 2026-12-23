@@ -243,6 +243,8 @@ export interface OptimizerConfig {
   tuneRuns?: number;
   /** Calibrated risk model; when set it replaces the documented risk formula as the risk input. */
   learnedRisk?: LearnedRiskModel | null;
+  /** Repaired graph inputs (method complexity from the graph, strongest coupling edges under the cap); default off = as executed in E1-E9. */
+  activeInputs?: boolean;
 }
 
 export interface OptimizationTrial {

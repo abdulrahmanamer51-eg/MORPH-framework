@@ -60,6 +60,8 @@ interface ExperimentConfig {
     ablation?: boolean;
     roundPatience?: number;
     maxAttemptsPerSmell?: number;
+    /** Repaired graph inputs for the optimizer problem (run the server and runner WITHOUT MORPH_STUDY_COMPAT). */
+    activeInputs?: boolean;
   };
 }
 
@@ -78,7 +80,8 @@ const METRICS = RUN_METRICS;
 
 /** Results folder of the k-th cell (1-based, stable because a changed config under the same name is refused). */
 const cellFolder = (k: number) => `c${String(k).padStart(3, '0')}`;
-const slug = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const slugFull = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+const slug = (s: string) => slugFull(s).slice(0, 60);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const csvCell = (v: unknown) => {
   if (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v))) return '';
@@ -100,7 +103,9 @@ function cellsOf(cfg: ExperimentConfig): Cell[] {
       for (let seed = first; seed < first + cfg.runs; seed++) {
         for (const condition of cfg.conditions) {
           for (const model of cfg.models) {
-            cells.push({ id: slug(`${subject}__${condition.id}__${model}__s${seed}`), subject, repoUrl: s.repoUrl, branch: s.branch, d4j, condition, model, seed });
+            // not truncated: the 60-character slug cut the seed off long ids (Codec-14f__hybrid-ga-matched__...__s1 -> ...__s),
+            // so cells of different seeds shared one ledger id and were skipped as done (2026-12-20)
+            cells.push({ id: slugFull(`${subject}__${condition.id}__${model}__s${seed}`), subject, repoUrl: s.repoUrl, branch: s.branch, d4j, condition, model, seed });
           }
         }
       }
@@ -192,6 +197,7 @@ async function runCells(cfg: ExperimentConfig, root: string) {
         ...applyRunMode(DEFAULT_OPTIMIZER_CONFIG, cfg.runMode),
         ...(cell.condition.algorithm ? { algorithm: cell.condition.algorithm } : {}),
         ...(o.nTrials ? { nTrials: o.nTrials } : {}),
+        ...(o.activeInputs ? { activeInputs: true } : {}),
         seed: cell.seed,
         learnedRisk,
       };
@@ -423,6 +429,7 @@ async function summarize(cfg: ExperimentConfig, root: string) {
   const cfg: ExperimentConfig = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   if (!cfg.name || !cfg.subjects?.length || !cfg.conditions?.length || !cfg.models?.length || !(cfg.runs > 0)) throw new Error('config needs name, subjects, conditions, models and runs');
   if (!(cfg.runMode in RUN_MODES)) throw new Error(`runMode must be one of ${Object.keys(RUN_MODES).join(', ')}`);
+  if (cfg.overrides?.activeInputs && process.env.MORPH_STUDY_COMPAT === '1') throw new Error('activeInputs needs the repaired graph: unset MORPH_STUDY_COMPAT');
   const outBase = path.resolve(cfg.outDir || 'experiments_out');
   if (!outBase.startsWith(path.resolve('.') + path.sep)) throw new Error('outDir must be inside the project folder');
   const root = path.relative('.', path.join(outBase, slug(cfg.name)));

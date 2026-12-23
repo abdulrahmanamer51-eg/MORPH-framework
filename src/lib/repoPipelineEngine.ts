@@ -1058,7 +1058,7 @@ export async function runWholeRepoPipeline({
       round === 1
         ? knowledgeGraphBefore
         : buildRepoKnowledgeGraphFromFiles(analysedFiles.map((f) => ({ ...f, code: code[f.path], originalCode: originalCode[f.path], smells: audited[f.path].smells })), false);
-    const feats = riskFeatures(current, graphNow);
+    const feats = riskFeatures(current, graphNow, { activeInputs: cfg.activeInputs });
     let exhausted = 0;
     const candidates: CodeSmell[] = [];
     for (const s of current) {

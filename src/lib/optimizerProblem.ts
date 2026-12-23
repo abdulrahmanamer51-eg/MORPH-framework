@@ -106,10 +106,11 @@ export const riskModelLabel = (model?: LearnedRiskModel | null) =>
 
 export function buildOptimizerPayload(
   smells: CodeSmell[],
-  config: Pick<OptimizerConfig, 'riskToleranceWeight' | 'debtPriorityWeight' | 'learnedRisk'>,
+  config: Pick<OptimizerConfig, 'riskToleranceWeight' | 'debtPriorityWeight' | 'learnedRisk' | 'activeInputs'>,
   graph?: CodeKnowledgeGraph | null,
-  opts: ProblemOptions = {}
+  options: ProblemOptions = {}
 ): OptimizerProblemPayload {
+  const opts: ProblemOptions = { activeInputs: options.activeInputs ?? config.activeInputs };
   const { callPairs, fileDeps, methodComplexity } = graphIndex(graph);
   const feats = riskFeatures(smells, graph, opts);
   const payloadSmells = smells.map((s) => {
